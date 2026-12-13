@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f2f4f6">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>정산</title>
+<style>
+:root{--bg:#f2f4f6;--card:#fff;--text:#191f28;--sub:#6b7684;--faint:#8b95a1;--line:#e5e8eb;--blue:#3182f6;--blue-weak:#e8f3ff;--red:#f04452;--green:#00a661;--gray:#f2f4f6;--a:#3182f6;--b:#ff8a3d;--p:#8b5cf6}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text)}
+body{font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",Pretendard,"Malgun Gothic",sans-serif;font-size:16px;-webkit-font-smoothing:antialiased;letter-spacing:-.2px}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+input{font:inherit;color:inherit}
+.wrap{max-width:480px;margin:0 auto;padding:8px 16px calc(110px + env(safe-area-inset-bottom))}
+.top{display:flex;align-items:center;gap:8px;height:56px;position:sticky;top:0;background:var(--bg);z-index:5;margin:0 -16px;padding:0 12px}
+.top h1{font-size:20px;font-weight:700;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.icon{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-size:20px;color:var(--sub)}
+.icon:active{background:#e5e8eb}
+.card{background:var(--card);border-radius:20px;padding:20px;margin-bottom:12px}
+.sub{color:var(--sub);font-size:14px}
+.faint{color:var(--faint);font-size:13px}
+.big{font-size:30px;font-weight:700;margin:4px 0 2px;letter-spacing:-.6px}
+.result{margin-top:16px;padding:14px 16px;border-radius:14px;background:var(--blue-weak);color:#1b64da;font-weight:600;font-size:15px;line-height:1.45}
+.result b{font-size:18px}
+.result.ok{background:#e6f7ee;color:var(--green)}
+.tabs{display:flex;background:#e5e8eb;border-radius:12px;padding:3px;margin:4px 0 12px}
+.tabs button{flex:1;padding:9px 0;border-radius:10px;font-size:15px;font-weight:600;color:var(--sub)}
+.tabs button.on{background:#fff;color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.list{background:var(--card);border-radius:20px;padding:6px 0;margin-bottom:12px}
+.item{display:flex;align-items:center;gap:12px;padding:12px 20px;width:100%;text-align:left}
+.item:active{background:#f9fafb}
+.emo{width:40px;height:40px;border-radius:12px;background:var(--gray);display:grid;place-items:center;font-size:20px;flex:none}
+.item .mid{flex:1;min-width:0}
+.item .t{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .amt{font-weight:700;white-space:nowrap}
+.day{padding:14px 20px 4px;font-size:13px;color:var(--faint);font-weight:600}
+.chip{display:inline-block;font-size:12px;font-weight:600;padding:2px 7px;border-radius:6px;margin-right:4px}
+.cA{background:#e8f3ff;color:var(--a)}.cB{background:#fff1e6;color:#e8690f}.cP{background:#f1ebff;color:var(--p)}.cG{background:var(--gray);color:var(--sub)}
+.empty{text-align:center;color:var(--faint);padding:36px 20px;line-height:1.6}
+.empty .e{font-size:40px;margin-bottom:8px}
+.trip{display:block;width:100%;text-align:left;background:var(--card);border-radius:20px;padding:18px 20px;margin-bottom:12px}
+.trip:active{transform:scale(.99)}
+.trip .n{font-size:18px;font-weight:700}
+.trip .row{display:flex;justify-content:space-between;align-items:flex-end;margin-top:10px}
+.bottom{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(to top,var(--bg) 70%,rgba(242,244,246,0));z-index:6}
+.bottom .in{max-width:448px;margin:0 auto;display:flex;gap:8px}
+.btn{flex:1;height:56px;border-radius:16px;background:var(--blue);color:#fff;font-size:17px;font-weight:700}
+.btn:active{filter:brightness(.92)}
+.btn.gray{background:#e8ebed;color:#4e5968;flex:.5}
+.btn.small{height:48px;font-size:15px;border-radius:14px}
+.btn.weak{background:var(--blue-weak);color:var(--blue)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tbl{width:100%;border-collapse:collapse;font-size:15px}
+.tbl th{font-weight:600;color:var(--sub);font-size:13px;text-align:right;padding:0 0 8px}
+.tbl th:first-child,.tbl td:first-child{text-align:left;color:var(--sub)}
+.tbl td{text-align:right;padding:8px 0;border-top:1px solid var(--line)}
+.tbl tr.sum td{font-weight:700;color:var(--text)}
+.plus{color:var(--blue)}.minus{color:var(--red)}
+.bar{height:8px;border-radius:4px;background:var(--gray);overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;background:var(--blue);border-radius:4px}
+.catrow{margin-bottom:14px}
+.catrow .h{display:flex;justify-content:space-between;font-size:15px}
+.h3{font-size:17px;font-weight:700;margin:0 0 14px}
+.kv{display:flex;justify-content:space-between;padding:6px 0;font-size:15px}
+.kv span:first-child{color:var(--sub)}
+.transfer{display:flex;align-items:center;justify-content:center;gap:10px;font-size:16px;font-weight:600;padding:8px 0}
+.transfer .arrow{color:var(--faint)}
+.transfer-amt{text-align:center;font-size:30px;font-weight:800;color:var(--blue);letter-spacing:-.6px}
+.acc{margin-top:12px;display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--gray);border-radius:12px;padding:10px 14px;font-size:14px}
+.acc button{color:var(--blue);font-weight:600;font-size:14px;white-space:nowrap}
+/* sheet */
+#sheet{position:fixed;inset:0;z-index:20;display:none}
+#sheet.on{display:block}
+.sheet-bg{position:absolute;inset:0;background:rgba(0,0,0,.45);animation:fade .2s}
+.sheet{position:absolute;left:0;right:0;bottom:0;max-width:480px;margin:0 auto;background:#fff;border-radius:24px 24px 0 0;padding:8px 20px calc(16px + env(safe-area-inset-bottom));max-height:92vh;overflow-y:auto;animation:up .25s cubic-bezier(.2,.8,.2,1)}
+.grip{width:40px;height:4px;border-radius:2px;background:#d1d6db;margin:4px auto 14px}
+.sheet h3{font-size:20px;margin:0 0 16px}
+.sheet label{display:block;font-size:13px;font-weight:600;color:var(--sub);margin:16px 0 8px}
+.sheet input:not([type=file]){width:100%;height:50px;border:0;background:var(--gray);border-radius:12px;padding:0 14px;font-size:16px;outline:none}
+.sheet input:focus{box-shadow:0 0 0 2px var(--blue) inset}
+.amt-row{display:flex;align-items:baseline;gap:6px;border-bottom:2px solid var(--line);padding-bottom:4px}
+.amt-row:focus-within{border-color:var(--blue)}
+.sheet .amt-row input.money{background:none;height:auto;padding:4px 0;font-size:32px;font-weight:700;box-shadow:none;border-radius:0}
+.amt-row span{font-size:24px;font-weight:700}
+.quick{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+.quick button{padding:7px 12px;border-radius:10px;background:var(--gray);font-size:14px;font-weight:600;color:#4e5968}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{flex:1;min-width:0;padding:12px 6px;border-radius:12px;background:var(--gray);font-size:15px;font-weight:600;color:#4e5968;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seg button.on{background:var(--blue-weak);color:var(--blue);box-shadow:0 0 0 1.5px var(--blue) inset}
+.seg.chips button{flex:none;padding:9px 12px}
+.btns{display:flex;gap:8px;margin-top:24px}
+.menu button{display:flex;gap:12px;align-items:center;width:100%;padding:15px 4px;font-size:16px;font-weight:600;text-align:left;border-bottom:1px solid var(--line)}
+.menu button:last-child{border-bottom:0}
+.hint{font-size:13px;color:var(--faint);line-height:1.5;margin-top:8px}
+#toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);background:rgba(25,31,40,.92);color:#fff;padding:12px 18px;border-radius:14px;font-size:15px;opacity:0;transition:.25s;z-index:30;pointer-events:none;white-space:nowrap}
+#toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+@keyframes up{from{transform:translateY(100%)}to{transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<div class="bottom"><div class="in" id="bottom"></div></div>
+<div id="sheet"></div>
+<div id="toast"></div>
+<input type="file" id="fileIn" accept="application/json,.json" style="display:none" onchange="importBackup(this)">
+
+<script>
+const CATS=[['food','🍽️','식비'],['stay','🏠','숙박'],['car','🚗','교통'],['mart','🛒','장보기'],['play','🎡','놀거리'],['cafe','☕','카페·간식'],['etc','📦','기타']];
+const CAT=Object.fromEntries(CATS.map(c=>[c[0],c]));
+const KEY='jungsan.v1';
+let S=load();
+let view={page:'home',tripId:null,tab:'exp'};
+
+function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&Array.isArray(d.trips))return d}catch(e){}return{trips:[],def:{}}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){if(!save.warned){save.warned=1;setTimeout(()=>toast('⚠️ 이 화면에서는 저장이 안 돼요. 백업 파일을 꼭 저장하세요'),2000)}}}
+const $=s=>document.querySelector(s);
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const num=n=>Math.round(n).toLocaleString('ko-KR');
+const won=n=>num(n)+'원';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10)};
+const trip=()=>S.trips.find(t=>t.id===view.tripId);
+const fam=(t,k)=>k==='A'?t.famA:t.famB;
+const chipCls=k=>k==='A'?'cA':k==='B'?'cB':'cP';
+const fmtDate=d=>{if(!d)return'';const[y,m,dd]=d.split('-');const w='일월화수목금토'[new Date(d+'T00:00').getDay()];return `${+m}월 ${+dd}일 (${w})`};
+
+/* ---------- 계산 ---------- */
+function calc(t){
+  const r={total:0,shareA:0,shareB:0,directA:0,directB:0,potInA:0,potInB:0,potOut:0,cats:{}};
+  for(const e of t.expenses){
+    const a=e.amount;r.total+=a;r.cats[e.cat]=(r.cats[e.cat]||0)+a;
+    if(e.split==='A')r.shareA+=a;else if(e.split==='B')r.shareB+=a;else{r.shareA+=a/2;r.shareB+=a/2}
+    if(e.payer==='A')r.directA+=a;else if(e.payer==='B')r.directB+=a;else r.potOut+=a;
+  }
+  for(const c of t.contribs){if(c.fam==='A')r.potInA+=c.amount;else r.potInB+=c.amount}
+  r.potIn=r.potInA+r.potInB;r.pot=r.potIn-r.potOut;
+  r.paidA=r.directA+r.potInA;r.paidB=r.directB+r.potInB;
+  r.netA=r.paidA-r.shareA;r.netB=r.paidB-r.shareB;
+  // 회비는 총무가 들고 있으므로, 총무가 아닌 가족의 차액만큼 총무와 주고받으면 끝
+  const T=t.treasurer||'A',O=T==='A'?'B':'A';
+  const n=Math.round(O==='A'?r.netA:r.netB);
+  r.tr=n>0?{from:T,to:O,amt:n}:n<0?{from:O,to:T,amt:-n}:null;
+  return r;
+}
+
+/* ---------- 화면 ---------- */
+function render(){
+  if(view.page==='trip'&&!trip())view.page='home';
+  view.page==='home'?renderHome():renderTrip();
+  window.scrollTo(0,view._keepScroll?window.scrollY:0);
+}
+function renderHome(){
+  const trips=[...S.trips].sort((a,b)=>(b.date||'').localeCompare(a.date||'')||b.created-a.created);
+  $('#app').innerHTML=`
+  <div class="top"><h1 style="padding-left:6px">정산</h1><button class="icon" onclick="homeMenu()" aria-label="메뉴">⋯</button></div>
+  ${trips.length?trips.map(t=>{const r=calc(t);return `
+    <button class="trip" onclick="goTrip('${t.id}')">
+      <div class="faint">${esc(fmtDate(t.date))}</div>
+      <div class="n">${esc(t.name)}</div>
+      <div class="row"><div class="sub">${esc(t.famA)} · ${esc(t.famB)}<br>지출 ${t.expenses.length}건</div><div style="text-align:right"><div class="big" style="font-size:22px">${won(r.total)}</div>
+      <div class="faint">${r.tr?`${esc(fam(t,r.tr.from))} → ${esc(fam(t,r.tr.to))} ${won(r.tr.amt)}`:(r.total?'정산 끝 👍':'')}</div></div></div>
+    </button>`}).join(''):`<div class="card empty"><div class="e">🧳</div>아직 여행이 없어요.<br>아래 버튼으로 첫 여행을 만들어 보세요.</div>`}`;
+  $('#bottom').innerHTML=`<button class="btn" onclick="tripSheet()">새 여행 만들기</button>`;
+}
+function renderTrip(){
+  const t=trip(),r=calc(t);
+  let body='';
+  if(view.tab==='exp')body=expTab(t,r);else if(view.tab==='pot')body=potTab(t,r);else body=settleTab(t,r);
+  $('#app').innerHTML=`
+  <div class="top"><button class="icon" onclick="history.back()" aria-label="뒤로">‹</button><h1>${esc(t.name)}</h1><button class="icon" onclick="tripSheet('${t.id}')" aria-label="여행 설정">⚙︎</button></div>
+  <div class="card">
+    <div class="sub">총 지출${t.date?' · '+esc(fmtDate(t.date)):''}</div>
+    <div class="big">${won(r.total)}</div>
+    <div class="sub">${esc(t.famA)} ${won(r.shareA)} · ${esc(t.famB)} ${won(r.shareB)}</div>
+    ${resultBox(t,r)}
+  </div>
+  <div class="tabs">${[['exp','지출'],['pot','회비'],['settle','정산']].map(([k,l])=>`<button class="${view.tab===k?'on':''}" onclick="setTab('${k}')">${l}</button>`).join('')}</div>
+  ${body}`;
+  const bb={exp:`<button class="btn" onclick="expSheet()">+ 지출 추가</button>`,pot:`<button class="btn" onclick="potSheet()">+ 회비 걷기</button>`,
+    settle:`<button class="btn weak" onclick="shareLink()">링크 공유</button><button class="btn" onclick="shareText()">정산 결과 보내기</button>`};
+  $('#bottom').innerHTML=bb[view.tab];
+}
+function resultBox(t,r){
+  if(!r.total&&!r.potIn)return'';
+  if(!r.tr)return `<div class="result ok">주고받을 돈이 없어요 👍</div>`;
+  return `<div class="result">${esc(fam(t,r.tr.from))} → ${esc(fam(t,r.tr.to))}<br><b>${won(r.tr.amt)}</b> 보내면 끝!</div>`;
+}
+function expTab(t,r){
+  if(!t.expenses.length)return `<div class="card empty"><div class="e">🧾</div>쓴 돈을 하나씩 적어 주세요.<br>누가 냈는지만 고르면 계산은 알아서 해요.</div>`;
+  const ex=[...t.expenses].sort((a,b)=>(b.date||'').localeCompare(a.date||'')||b.created-a.created);
+  let out='<div class="list">',last=null;
+  for(const e of ex){
+    if(e.date!==last){out+=`<div class="day">${esc(fmtDate(e.date))}</div>`;last=e.date}
+    const c=CAT[e.cat]||CAT.etc;
+    const payer=e.payer==='P'?'회비':fam(t,e.payer);
+    const split=e.split==='H'?'':`<span class="chip cG">${esc(fam(t,e.split))} 부담</span>`;
+    out+=`<button class="item" onclick="expSheet('${e.id}')"><div class="emo">${c[1]}</div><div class="mid"><div class="t">${esc(e.title)}</div><div style="margin-top:3px"><span class="chip ${chipCls(e.payer)}">${esc(payer)} 결제</span>${split}</div></div><div class="amt">${won(e.amount)}</div></button>`;
+  }
+  return out+'</div>';
+}
+function potTab(t,r){
+  const T=t.treasurer||'A';
+  let s=`<div class="card"><div class="h3">💰 회비 지갑 <span class="faint" style="font-weight:500">총무: ${esc(fam(t,T))}</span></div>
+    <div class="kv"><span>걷은 돈</span><span>${won(r.potIn)}</span></div>
+    <div class="kv"><span>회비로 쓴 돈</span><span>− ${won(r.potOut)}</span></div>
+    <div class="kv" style="font-weight:700;border-top:1px solid var(--line);margin-top:6px;padding-top:12px"><span style="color:var(--text)">남은 회비</span><span class="${r.pot<0?'minus':''}">${won(r.pot)}</span></div>
+    ${r.pot<0?`<div class="hint">회비보다 더 썼어요. 모자란 돈은 총무가 낸 걸로 계산해서 정산에 반영돼요.</div>`:''}
+  </div>`;
+  if(!t.contribs.length)return s+`<div class="card empty"><div class="e">💰</div>총무가 미리 돈을 걷어 쓰는 경우에 써요.<br>지출을 추가할 때 '회비'로 결제하면 여기서 빠져요.</div>`;
+  const cs=[...t.contribs].sort((a,b)=>b.created-a.created);
+  return s+`<div class="list">${cs.map(c=>`<button class="item" onclick="potSheet('${c.id}')"><div class="emo">💵</div><div class="mid"><div class="t">${esc(fam(t,c.fam))}</div><div class="faint">${esc(c.memo||'회비')}${c.date?' · '+esc(fmtDate(c.date)):''}</div></div><div class="amt plus">+${won(c.amount)}</div></button>`).join('')}</div>`;
+}
+function settleTab(t,r){
+  if(!r.total&&!r.potIn)return `<div class="card empty"><div class="e">🧮</div>지출을 추가하면 여기서 정산 결과를 보여줘요.</div>`;
+  const row=(l,a,b,cls='')=>`<tr class="${cls}"><td>${l}</td><td>${a}</td><td>${b}</td></tr>`;
+  const sg=n=>{n=Math.round(n);return n>0?`<span class="plus">+${num(n)}</span>`:n<0?`<span class="minus">−${num(-n)}</span>`:'0'};
+  let h='';
+  // 송금 카드
+  if(r.tr){
+    const acc=r.tr.to==='A'?t.accA:t.accB;
+    h+=`<div class="card"><div class="h3">이렇게 보내면 끝</div>
+      <div class="transfer"><span class="chip ${chipCls(r.tr.from)}" style="font-size:15px;padding:5px 10px">${esc(fam(t,r.tr.from))}</span><span class="arrow">→</span><span class="chip ${chipCls(r.tr.to)}" style="font-size:15px;padding:5px 10px">${esc(fam(t,r.tr.to))}</span></div>
+      <div class="transfer-amt">${won(r.tr.amt)}</div>
+      ${acc?`<div class="acc"><span>${esc(acc)}</span><button onclick="copy(${esc(JSON.stringify(acc))},'계좌번호를 복사했어요')">복사</button></div>`:`<div class="hint" style="text-align:center">⚙︎ 여행 설정에서 계좌번호를 넣으면 같이 보여줘요.</div>`}
+    </div>`;
+  }else h+=`<div class="card" style="text-align:center"><div class="h3" style="margin:0">주고받을 돈이 없어요 👍</div></div>`;
+  // 가족별 표
+  h+=`<div class="card"><div class="h3">가족별 내역</div><table class="tbl">
+    <tr><th></th><th>${esc(t.famA)}</th><th>${esc(t.famB)}</th></tr>
+    ${row('직접 결제',num(r.directA),num(r.directB))}
+    ${r.potIn?row('회비 낸 돈',num(r.potInA),num(r.potInB)):''}
+    ${row('낸 돈 합계',num(r.paidA),num(r.paidB),'sum')}
+    ${row('부담할 몫',num(r.shareA),num(r.shareB))}
+    ${row('차액',sg(r.netA),sg(r.netB),'sum')}
+  </table>
+  ${r.potIn?`<div class="hint">남은 회비 ${won(r.pot)}은 총무(${esc(fam(t,t.treasurer||'A'))})가 갖고 있는 걸로 계산했어요.</div>`:''}
+  <div class="hint">+는 더 낸 돈(돌려받을 돈), −는 덜 낸 돈(보낼 돈)이에요.</div></div>`;
+  // 카테고리
+  const cats=CATS.filter(c=>r.cats[c[0]]).sort((a,b)=>r.cats[b[0]]-r.cats[a[0]]);
+  if(cats.length){const mx=r.cats[cats[0][0]];
+    h+=`<div class="card"><div class="h3">어디에 썼나요</div>${cats.map(c=>`<div class="catrow"><div class="h"><span>${c[1]} ${c[2]}</span><span><b>${won(r.cats[c[0]])}</b> <span class="faint">${Math.round(r.cats[c[0]]/r.total*100)}%</span></span></div><div class="bar"><i style="width:${r.cats[c[0]]/mx*100}%"></i></div></div>`).join('')}</div>`;}
+  return h;
+}
+
+/* ---------- 이동 ---------- */
+function goTrip(id){view={page:'trip',tripId:id,tab:'exp'};history.pushState({trip:id},'');render()}
+function setTab(k){view.tab=k;render()}
+window.addEventListener('popstate',e=>{
+  if($('#sheet').classList.contains('on')){closeSheet();history.pushState(view.page==='trip'?{trip:view.tripId}:null,'');return}
+  const id=e.state&&e.state.trip;
+  view=id?{page:'trip',tripId:id,tab:'exp'}:{page:'home'};render();
+});
+
+/* ---------- 시트 공통 ---------- */
+function openSheet(html){const o=$('#sheet');o.innerHTML=`<div class="sheet-bg" onclick="closeSheet()"></div><div class="sheet"><div class="grip"></div>${html}</div>`;o.classList.add('on');document.body.style.overflow='hidden'}
+function closeSheet(){const o=$('#sheet');o.classList.remove('on');o.innerHTML='';document.body.style.overflow=''}
+function seg(b){b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))}
+const segVal=n=>{const b=document.querySelector(`.seg[data-name="${n}"] .on`);return b?b.dataset.v:null};
+const segBtn=(v,l,cur)=>`<button data-v="${v}" class="${v===cur?'on':''}" onclick="seg(this)">${esc(l)}</button>`;
+function fmtMoney(el){const d=el.value.replace(/\D/g,'').replace(/^0+/,'').slice(0,12);el.value=d?(+d).toLocaleString('ko-KR'):''}
+const money=id=>+($(id).value.replace(/\D/g,'')||0);
+function addAmt(n){const el=$('#f_amt');el.value=(money('#f_amt')+n).toLocaleString('ko-KR')}
+function clearAmt(){$('#f_amt').value='';$('#f_amt').focus()}
+const amtInput=v=>`<div class="amt-row"><input class="money" id="f_amt" inputmode="numeric" autocomplete="off" placeholder="0" value="${v?num(v):''}" oninput="fmtMoney(this)"><span>원</span></div>
+  <div class="quick">${[1000,10000,50000,100000].map(n=>`<button onclick="addAmt(${n})">+${n>=10000?n/10000+'만':n/1000+'천'}</button>`).join('')}<button onclick="clearAmt()">지우기</button></div>`;
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('on'),1800)}
+
+/* ---------- 여행 ---------- */
+function tripSheet(id){
+  const t=id?S.trips.find(x=>x.id===id):{name:'',date:today(),famA:S.def.famA||'우리 가족',famB:S.def.famB||'친구 가족',treasurer:'A',accA:S.def.accA||'',accB:S.def.accB||''};
+  openSheet(`<h3>${id?'여행 설정':'새 여행'}</h3>
+    <label>여행 이름</label><input id="f_name" placeholder="예: 12월 강릉 캠핑" value="${esc(t.name)}">
+    <label>날짜</label><input type="date" id="f_date" value="${esc(t.date)}">
+    <div class="grid2"><div><label>가족 1</label><input id="f_famA" value="${esc(t.famA)}"></div><div><label>가족 2</label><input id="f_famB" value="${esc(t.famB)}"></div></div>
+    <label>총무 (회비를 들고 있는 쪽)</label><div class="seg" data-name="treasurer">${segBtn('A','가족 1',t.treasurer)}${segBtn('B','가족 2',t.treasurer)}</div>
+    <label>입금 계좌 (선택)</label>
+    <input id="f_accA" placeholder="가족 1 계좌 · 예: 카카오뱅크 3333-00-0000000" value="${esc(t.accA)}">
+    <input id="f_accB" style="margin-top:8px" placeholder="가족 2 계좌" value="${esc(t.accB)}">
+    <div class="hint">정산 결과를 보낼 때 받는 쪽 계좌가 같이 들어가요. 이 휴대폰에만 저장돼요.</div>
+    <div class="btns">${id?`<button class="btn gray" onclick="delTrip('${id}')">삭제</button>`:''}<button class="btn" onclick="saveTrip('${id||''}')">${id?'저장':'만들기'}</button></div>`);
+  if(!id)setTimeout(()=>$('#f_name').focus(),300);
+}
+function saveTrip(id){
+  const v={name:$('#f_name').value.trim()||'이름 없는 여행',date:$('#f_date').value,famA:$('#f_famA').value.trim()||'가족 1',famB:$('#f_famB').value.trim()||'가족 2',treasurer:segVal('treasurer')||'A',accA:$('#f_accA').value.trim(),accB:$('#f_accB').value.trim()};
+  S.def={famA:v.famA,famB:v.famB,accA:v.accA,accB:v.accB};
+  if(id){Object.assign(S.trips.find(x=>x.id===id),v);save();closeSheet();render();toast('저장했어요')}
+  else{const t={id:uid(),created:Date.now(),expenses:[],contribs:[],...v};S.trips.push(t);save();closeSheet();goTrip(t.id)}
+}
+function delTrip(id){
+  const t=S.trips.find(x=>x.id===id);
+  if(!confirm(`'${t.name}' 여행을 지울까요?\n지출 ${t.expenses.length}건이 함께 지워지고 되돌릴 수 없어요.`))return;
+  S.trips=S.trips.filter(x=>x.id!==id);save();closeSheet();history.back();
+}
+
+/* ---------- 지출 ---------- */
+function expSheet(id){
+  const t=trip();
+  const e=id?t.expenses.find(x=>x.id===id):{amount:0,title:'',cat:'food',payer:t.lastPayer||'A',split:'H',date:t.lastDate||t.date||today()};
+  openSheet(`<h3>${id?'지출 수정':'지출 추가'}</h3>
+    ${amtInput(e.amount)}
+    <label>내용</label><input id="f_title" placeholder="예: 저녁 흑돼지" value="${esc(e.title)}">
+    <label>분류</label><div class="seg chips" data-name="cat">${CATS.map(c=>`<button data-v="${c[0]}" class="${e.cat===c[0]?'on':''}" onclick="seg(this)">${c[1]} ${c[2]}</button>`).join('')}</div>
+    <label>누가 냈나요?</label><div class="seg" data-name="payer">${segBtn('A',t.famA,e.payer)}${segBtn('B',t.famB,e.payer)}${segBtn('P','💰 회비',e.payer)}</div>
+    <label>누가 부담하나요?</label><div class="seg" data-name="split">${segBtn('H','반반',e.split)}${segBtn('A',t.famA+'만',e.split)}${segBtn('B',t.famB+'만',e.split)}</div>
+    <label>날짜</label><input type="date" id="f_date" value="${esc(e.date)}">
+    <div class="btns">${id?`<button class="btn gray" onclick="delExp('${id}')">삭제</button>`:''}<button class="btn" onclick="saveExp('${id||''}')">${id?'저장':'추가'}</button></div>`);
+}
+function saveExp(id){
+  const t=trip(),amount=money('#f_amt');
+  if(!amount){toast('금액을 입력해 주세요');$('#f_amt').focus();return}
+  const cat=segVal('cat')||'etc';
+  const v={amount,cat,title:$('#f_title').value.trim()||CAT[cat][2],payer:segVal('payer')||'A',split:segVal('split')||'H',date:$('#f_date').value};
+  if(id)Object.assign(t.expenses.find(x=>x.id===id),v);else t.expenses.push({id:uid(),created:Date.now(),...v});
+  t.lastPayer=v.payer;t.lastDate=v.date;
+  save();closeSheet();render();toast(id?'수정했어요':`${won(amount)} 추가했어요`);
+}
+function delExp(id){const t=trip();if(!confirm('이 지출을 지울까요?'))return;t.expenses=t.expenses.filter(x=>x.id!==id);save();closeSheet();render()}
+
+/* ---------- 회비 ---------- */
+function potSheet(id){
+  const t=trip();
+  const c=id?t.contribs.find(x=>x.id===id):{fam:'AB',amount:0,memo:'',date:today()};
+  openSheet(`<h3>${id?'회비 수정':'회비 걷기'}</h3>
+    ${amtInput(c.amount)}
+    <label>누가 냈나요?</label><div class="seg" data-name="fam">${id?'':segBtn('AB','두 가족 각각',c.fam)}${segBtn('A',t.famA,c.fam)}${segBtn('B',t.famB,c.fam)}</div>
+    <label>메모 (선택)</label><input id="f_memo" placeholder="예: 1차 회비" value="${esc(c.memo)}">
+    <label>날짜</label><input type="date" id="f_date" value="${esc(c.date)}">
+    <div class="hint">총무(${esc(fam(t,t.treasurer||'A'))})에게 모은 돈이에요. '두 가족 각각'을 고르면 같은 금액이 두 번 들어가요.</div>
+    <div class="btns">${id?`<button class="btn gray" onclick="delPot('${id}')">삭제</button>`:''}<button class="btn" onclick="savePot('${id||''}')">${id?'저장':'추가'}</button></div>`);
+}
+function savePot(id){
+  const t=trip(),amount=money('#f_amt');
+  if(!amount){toast('금액을 입력해 주세요');return}
+  const f=segVal('fam')||'A',v={amount,memo:$('#f_memo').value.trim(),date:$('#f_date').value};
+  if(id)Object.assign(t.contribs.find(x=>x.id===id),v,{fam:f});
+  else(f==='AB'?['A','B']:[f]).forEach((k,i)=>t.contribs.push({id:uid(),created:Date.now()+i,fam:k,...v}));
+  save();closeSheet();render();toast('회비를 기록했어요');
+}
+function delPot(id){const t=trip();if(!confirm('이 회비 기록을 지울까요?'))return;t.contribs=t.contribs.filter(x=>x.id!==id);save();closeSheet();render()}
+
+/* ---------- 공유 ---------- */
+function summaryText(t){
+  const r=calc(t),L=[];
+  L.push(`📒 [${t.name}] 정산`);if(t.date)L.push(fmtDate(t.date));L.push('');
+  L.push(`총 지출 ${won(r.total)}`);
+  L.push(`${t.famA} 몫 ${won(r.shareA)} / ${t.famB} 몫 ${won(r.shareB)}`);L.push('');
+  CATS.forEach(c=>{if(r.cats[c[0]])L.push(`${c[1]} ${c[2]} ${won(r.cats[c[0]])}`)});
+  if(r.potIn){L.push('');L.push(`💰 회비 ${won(r.potIn)} 걷어서 ${won(r.potOut)} 사용 (잔액 ${won(r.pot)})`)}
+  L.push('');L.push(`낸 돈: ${t.famA} ${won(r.paidA)} / ${t.famB} ${won(r.paidB)}`);L.push('');
+  if(r.tr){L.push(`👉 ${fam(t,r.tr.from)} → ${fam(t,r.tr.to)} ${won(r.tr.amt)}`);const acc=r.tr.to==='A'?t.accA:t.accB;if(acc)L.push(`🏦 ${acc}`)}
+  else L.push('👍 주고받을 돈 없음');
+  if(t.expenses.length){L.push('');L.push('— 지출 내역 —');
+    [...t.expenses].sort((a,b)=>(a.date||'').localeCompare(b.date||'')||a.created-b.created).forEach(e=>{
+      L.push(`· ${e.title} ${won(e.amount)} (${e.payer==='P'?'회비':fam(t,e.payer)}${e.split==='H'?'':', '+fam(t,e.split)+' 부담'})`)})}
+  return L.join('\n');
+}
+async function shareText(){
+  const txt=summaryText(trip());
+  if(navigator.share){try{await navigator.share({text:txt});return}catch(e){if(e.name==='AbortError')return}}
+  copy(txt,'정산 결과를 복사했어요. 카톡에 붙여넣기 하세요');
+}
+async function copy(txt,msg){
+  try{await navigator.clipboard.writeText(txt)}catch(e){const a=document.createElement('textarea');a.value=txt;a.style.position='fixed';a.style.opacity='0';document.body.appendChild(a);a.select();document.execCommand('copy');a.remove()}
+  toast(msg||'복사했어요');
+}
+const b64u={enc:u8=>{let s='';for(let i=0;i<u8.length;i+=8192)s+=String.fromCharCode.apply(null,u8.subarray(i,i+8192));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')},
+  dec:s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');return Uint8Array.from(atob(s),c=>c.charCodeAt(0))}};
+async function pack(obj){
+  const u=new TextEncoder().encode(JSON.stringify(obj));
+  if(window.CompressionStream){const st=new Blob([u]).stream().pipeThrough(new CompressionStream('deflate-raw'));return 'z'+b64u.enc(new Uint8Array(await new Response(st).arrayBuffer()))}
+  return 'j'+b64u.enc(u);
+}
+async function unpack(s){
+  let u=b64u.dec(s.slice(1));
+  if(s[0]==='z'){const st=new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'));u=new Uint8Array(await new Response(st).arrayBuffer())}
+  return JSON.parse(new TextDecoder().decode(u));
+}
+async function shareLink(){
+  const t=trip(),{lastPayer,lastDate,...data}=t;
+  const code=await pack(data);
+  const url=location.href.split('#')[0]+'#t='+code;
+  const isWeb=/^https?:/.test(location.protocol);
+  if(isWeb&&navigator.share){try{await navigator.share({title:t.name+' 정산',url});return}catch(e){if(e.name==='AbortError')return}}
+  copy(isWeb?url:code,isWeb?'공유 링크를 복사했어요':'공유 코드를 복사했어요');
+  if(!isWeb)setTimeout(()=>toast('받는 사람은 ⋯ → 공유 코드로 가져오기'),1900);
+}
+async function importCode(raw){
+  raw=(raw||'').trim();const m=raw.match(/#t=([A-Za-z0-9_-]+)/);const code=m?m[1]:raw;
+  let t;try{t=await unpack(code)}catch(e){toast('공유 코드를 읽지 못했어요');return}
+  if(!t||!t.id||!Array.isArray(t.expenses)||!Array.isArray(t.contribs)){toast('올바른 정산 데이터가 아니에요');return}
+  const ex=S.trips.find(x=>x.id===t.id);
+  const r=calc(t);
+  if(!confirm(`'${t.name}' 정산을 ${ex?'업데이트할까요?\n(이 휴대폰의 같은 여행 내용이 바뀌어요)':'가져올까요?'}\n지출 ${t.expenses.length}건 · 총 ${won(r.total)}`))return;
+  if(ex)Object.assign(ex,t);else S.trips.push(t);
+  save();closeSheet();view={page:'trip',tripId:t.id,tab:'settle'};history.replaceState(null,'',location.pathname+location.search);history.pushState({trip:t.id},'');render();toast('가져왔어요');
+}
+function homeMenu(){
+  openSheet(`<h3>메뉴</h3><div class="menu">
+    <button onclick="codeSheet()">🔗 공유 링크·코드로 가져오기</button>
+    <button onclick="exportBackup()">💾 전체 백업 파일 저장</button>
+    <button onclick="$('#fileIn').click()">📂 백업 파일 불러오기</button>
+  </div><div class="hint">데이터는 이 휴대폰 브라우저에만 저장돼요. 브라우저 기록을 지우기 전이나 휴대폰을 바꿀 때 백업 파일을 저장해 두세요.</div>`);
+}
+function codeSheet(){
+  openSheet(`<h3>공유 링크·코드로 가져오기</h3><label>받은 링크나 코드를 붙여넣으세요</label><input id="f_code" placeholder="https://...#t=... 또는 z..."><div class="btns"><button class="btn" onclick="importCode($('#f_code').value)">가져오기</button></div>`);
+  setTimeout(()=>$('#f_code').focus(),300);
+}
+function exportBackup(){
+  const blob=new Blob([JSON.stringify({app:'jungsan',v:1,at:new Date().toISOString(),trips:S.trips},null,1)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`정산-백업-${today()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+  closeSheet();toast('백업 파일을 저장했어요');
+}
+function importBackup(inp){
+  const f=inp.files[0];inp.value='';if(!f)return;
+  const rd=new FileReader();rd.onload=()=>{
+    try{const d=JSON.parse(rd.result);if(!Array.isArray(d.trips))throw 0;
+      if(!confirm(`백업에서 여행 ${d.trips.length}개를 불러올까요?\n같은 여행은 백업 내용으로 바뀌고, 나머지는 그대로 남아요.`))return;
+      d.trips.forEach(t=>{const i=S.trips.findIndex(x=>x.id===t.id);if(i>=0)S.trips[i]=t;else S.trips.push(t)});
+      save();closeSheet();render();toast('불러왔어요');
+    }catch(e){toast('백업 파일을 읽지 못했어요')}
+  };rd.readAsText(f);
+}
+
+/* ---------- 시작 ---------- */
+history.replaceState(null,'');
+render();
+if(location.hash.startsWith('#t='))importCode(location.hash);
+window.addEventListener('hashchange',()=>{if(location.hash.startsWith('#t='))importCode(location.hash)});
+</script>
+</body>
+</html>
