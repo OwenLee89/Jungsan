@@ -580,7 +580,7 @@ async function importCode(raw,fromLink,sure){
   closeSheet();
   const c=mergeTrip(JSON.parse(JSON.stringify(ex)),t);
   const parts=[c.added&&`새 항목 ${c.added}건`,c.changed&&`바뀐 항목 ${c.changed}건`,c.removed&&`지운 항목 ${c.removed}건`,c.settings&&'여행 설정'].filter(Boolean).join(' · ');
-  if(!parts){ex.mergedAt=Date.now();save();goTrip(ex.id);toast('이미 같은 내용이에요 👍');return}
+  if(!parts){ex.mergedAt=Date.now();save();goTrip(ex.id);toast('받은 링크에 새로운 내용이 없어요 👍');return}
   if(!confirm(`'${ex.name}'에 받은 내용을 합칠까요?\n${parts}\n\n내가 입력한 내용은 그대로 남아요.`))return;
   mergeTrip(ex,t);ex.mergedAt=Date.now();save();goTrip(ex.id);toast('합쳤어요 · '+parts);
 }
