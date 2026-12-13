@@ -116,6 +116,12 @@ input{font:inherit;color:inherit}
 .idel{width:32px;height:44px;flex:none;color:var(--faint);font-size:22px}
 .iadd{width:100%;padding:10px;color:var(--blue);font-weight:700;font-size:15px}
 .sheet .amt-row input.money[readonly]{color:var(--text)}
+.syncbar{display:flex;align-items:center;gap:6px;width:100%;padding:11px 14px;margin:-2px 0 12px;border-radius:14px;background:#e6f7ee;color:var(--green);font-size:14px;font-weight:600;text-align:left;line-height:1.4}
+.syncbar.off{background:var(--blue-weak);color:var(--blue)}
+.syncbar .go{margin-left:auto;opacity:.6;font-size:16px}
+.steps{margin:14px 0 4px;display:flex;flex-direction:column;gap:10px;font-size:14px;line-height:1.5;color:#4e5968}
+.steps>div{display:flex;gap:10px;align-items:flex-start}
+.steps .n{flex:none;width:22px;height:22px;margin-top:1px;border-radius:50%;background:var(--blue-weak);color:var(--blue);display:grid;place-items:center;font-size:12px;font-weight:700}
 #scanMsg .link{margin-left:auto;white-space:nowrap;font-weight:700;text-decoration:underline;color:inherit;font-size:14px}
 @keyframes rot{to{transform:rotate(360deg)}}
 @keyframes up{from{transform:translateY(100%)}to{transform:none}}
@@ -224,10 +230,10 @@ function calc(t){
 }
 
 /* ---------- 화면 ---------- */
-function render(){
+function render(keepScroll){
   if(view.page==='trip'&&!trip())view.page='home';
   view.page==='home'?renderHome():renderTrip();
-  window.scrollTo(0,view._keepScroll?window.scrollY:0);
+  if(!keepScroll)window.scrollTo(0,0);
 }
 function renderHome(){
   const trips=[...S.trips].sort((a,b)=>(b.date||'').localeCompare(a.date||'')||b.created-a.created);
@@ -240,7 +246,7 @@ function renderHome(){
       <div class="row"><div class="sub">${esc(t.famA)} · ${esc(t.famB)}<br>지출 ${t.expenses.length}건</div><div style="text-align:right"><div class="big" style="font-size:22px">${won(r.total)}</div>
       <div class="faint">${r.tr?`${esc(fam(t,r.tr.from))} → ${esc(fam(t,r.tr.to))} ${won(r.tr.amt)}`:(r.total?'정산 끝 👍':'')}</div></div></div>
     </button>`}).join(''):`<div class="card empty"><div class="e">🧳</div>아직 여행이 없어요.<br>아래 버튼으로 첫 여행을 만들어 보세요.</div>`}`;
-  $('#bottom').innerHTML=`<button class="btn" onclick="tripSheet()">새 여행 만들기</button>`;
+  $('#bottom').innerHTML=`<button class="btn weak" style="flex:.6" onclick="codeSheet()">🔗 받은 링크</button><button class="btn" onclick="tripSheet()">새 여행 만들기</button>`;
 }
 function renderTrip(){
   const t=trip(),r=calc(t);
@@ -248,6 +254,7 @@ function renderTrip(){
   if(view.tab==='exp')body=expTab(t,r);else if(view.tab==='pot')body=potTab(t,r);else body=settleTab(t,r);
   $('#app').innerHTML=`
   <div class="top"><button class="icon" onclick="history.back()" aria-label="뒤로">‹</button><h1>${esc(t.name)}</h1><button class="icon" onclick="tripSheet('${t.id}')" aria-label="여행 설정">⚙︎</button></div>
+  ${mergeBarHtml(t)}
   <div class="card">
     <div class="sub">총 지출${t.date?' · '+esc(fmtRange(t)):''}</div>
     <div class="big">${won(r.total)}</div>
@@ -257,7 +264,7 @@ function renderTrip(){
   <div class="tabs">${[['exp','지출'],['pot','회비'],['settle','정산']].map(([k,l])=>`<button class="${view.tab===k?'on':''}" onclick="setTab('${k}')">${l}</button>`).join('')}</div>
   ${body}`;
   const bb={exp:`<button class="btn weak" style="flex:.7" onclick="receiptQuick()">📷 영수증</button><button class="btn" onclick="expSheet()">+ 지출 추가</button>`,pot:`<button class="btn" onclick="potSheet()">+ 회비 걷기</button>`,
-    settle:`<button class="btn weak" onclick="shareLink()">링크 공유</button><button class="btn" onclick="shareText()">정산 결과 보내기</button>`};
+    settle:`<button class="btn weak" onclick="mergeSheet()">🔄 합치기</button><button class="btn" onclick="shareText()">정산 결과 보내기</button>`};
   $('#bottom').innerHTML=bb[view.tab];
 }
 function resultBox(t,r){
@@ -356,7 +363,8 @@ function tripSheet(id){
     <label>입금 계좌 (선택)</label>
     <input id="f_accA" placeholder="가족 1 계좌 · 예: 카카오뱅크 3333-00-0000000" value="${esc(t.accA)}">
     <input id="f_accB" style="margin-top:8px" placeholder="가족 2 계좌" value="${esc(t.accB)}">
-    <div class="hint">정산 결과를 보낼 때 받는 쪽 계좌가 같이 들어가요. 이 휴대폰에만 저장돼요.</div>
+    <div class="hint">정산 결과를 보낼 때 받는 쪽 계좌가 같이 들어가요.</div>
+    ${id?'':`<div class="hint">💡 다른 가족과 링크로 합칠 거라면 가족 이름을 '우리 가족' 대신 '○○네'처럼 적어 주세요. 상대 휴대폰에도 같은 이름으로 보여요.</div>`}
     <div class="btns">${id?`<button class="btn gray" onclick="delTrip('${id}')">삭제</button>`:''}<button class="btn" onclick="saveTrip('${id||''}')">${id?'저장':'만들기'}</button></div>`);
   if(!id)setTimeout(()=>{const f=$('#f_name');if(f)f.focus()},300);
 }
@@ -364,12 +372,12 @@ function saveTrip(id){
   let d1=$('#f_date').value,d2=$('#f_end').value||d1;if(d1&&d2&&d2<d1)[d1,d2]=[d2,d1];
   const v={name:$('#f_name').value.trim()||'이름 없는 여행',date:d1,endDate:d2,famA:$('#f_famA').value.trim()||'가족 1',famB:$('#f_famB').value.trim()||'가족 2',treasurer:segVal('treasurer')||'A',accA:$('#f_accA').value.trim(),accB:$('#f_accB').value.trim()};
   S.def={famA:v.famA,famB:v.famB,accA:v.accA,accB:v.accB};
-  if(id){Object.assign(S.trips.find(x=>x.id===id),v);save();closeSheet();render();toast('저장했어요')}
-  else{const t={id:uid(),created:Date.now(),expenses:[],contribs:[],...v};S.trips.push(t);save();closeSheet();goTrip(t.id)}
+  if(id){const t=S.trips.find(x=>x.id===id);Object.assign(t,v,{setAt:Date.now()});save();closeSheet();render(true);toast('저장했어요')}
+  else{const now=Date.now(),t={id:uid(),created:now,setAt:now,expenses:[],contribs:[],...v};S.trips.push(t);save();closeSheet();goTrip(t.id)}
 }
 function delTrip(id){
   const t=S.trips.find(x=>x.id===id);
-  if(!confirm(`'${t.name}' 여행을 지울까요?\n지출 ${t.expenses.length}건이 함께 지워지고 되돌릴 수 없어요.`))return;
+  if(!confirm(`'${t.name}' 여행을 이 휴대폰에서 지울까요?\n지출 ${t.expenses.length}건이 함께 지워지고 되돌릴 수 없어요.`))return;
   S.trips=S.trips.filter(x=>x.id!==id);save();closeSheet();history.back();
 }
 
@@ -466,11 +474,12 @@ function saveExp(id){
   const named=items.filter(i=>i.name!=='할인·기타 조정');
   const autoTitle=named.length?named[0].name+(named.length>1?` 외 ${named.length-1}개`:''):CAT[cat][2];
   const v={amount,cat,title:$('#f_title').value.trim()||autoTitle,payer:segVal('payer')||'A',split:segVal('split')||'H',date:$('#f_date').value,items};
-  if(old){Object.assign(old,v);delete old.photo}else t.expenses.push({id:uid(),created:Date.now(),...v});
+  const now=Date.now();
+  if(old){Object.assign(old,v,{updated:now});delete old.photo}else t.expenses.push({id:uid(),created:now,updated:now,...v});
   t.lastPayer=v.payer;t.lastDate=v.date;
-  save();closeSheet();render();toast(id?'수정했어요':`${won(amount)} 추가했어요`);
+  save();closeSheet();render(!!id);toast(id?'수정했어요':`${won(amount)} 추가했어요`);
 }
-function delExp(id){const t=trip();if(!confirm('이 지출을 지울까요?'))return;t.expenses=t.expenses.filter(x=>x.id!==id);save();closeSheet();render()}
+function delExp(id){const t=trip();if(!confirm('이 지출을 지울까요?'))return;t.expenses=t.expenses.filter(x=>x.id!==id);bury(t,id);save();closeSheet();render(true)}
 
 /* ---------- AI 설정 ---------- */
 function aiSheet(){
@@ -501,11 +510,12 @@ function savePot(id){
   const t=trip(),amount=money('#f_amt');
   if(!amount){toast('금액을 입력해 주세요');return}
   const f=segVal('fam')||'A',v={amount,memo:$('#f_memo').value.trim(),date:$('#f_date').value};
-  if(id)Object.assign(t.contribs.find(x=>x.id===id),v,{fam:f});
-  else(f==='AB'?['A','B']:[f]).forEach((k,i)=>t.contribs.push({id:uid(),created:Date.now()+i,fam:k,...v}));
-  save();closeSheet();render();toast('회비를 기록했어요');
+  const now=Date.now();
+  if(id)Object.assign(t.contribs.find(x=>x.id===id),v,{fam:f,updated:now});
+  else(f==='AB'?['A','B']:[f]).forEach((k,i)=>t.contribs.push({id:uid(),created:now+i,updated:now+i,fam:k,...v}));
+  save();closeSheet();render(!!id);toast('회비를 기록했어요');
 }
-function delPot(id){const t=trip();if(!confirm('이 회비 기록을 지울까요?'))return;t.contribs=t.contribs.filter(x=>x.id!==id);save();closeSheet();render()}
+function delPot(id){const t=trip();if(!confirm('이 회비 기록을 지울까요?'))return;t.contribs=t.contribs.filter(x=>x.id!==id);bury(t,id);save();closeSheet();render(true)}
 
 /* ---------- 공유 ---------- */
 function summaryText(t){
@@ -545,34 +555,113 @@ async function unpack(s){
   return JSON.parse(new TextDecoder().decode(u));
 }
 async function shareLink(){
-  const t=trip(),{lastPayer,lastDate,...data}=t;  const code=await pack(data);
-  const url=location.href.split('#')[0]+'#t='+code;
+  const t=trip();if(!t)return;
+  const {lastPayer,lastDate,mergedAt,...data}=t;
+  const code=await pack(data);
   const isWeb=/^https?:/.test(location.protocol);
-  if(isWeb&&navigator.share){try{await navigator.share({title:t.name+' 정산',url});return}catch(e){if(e.name==='AbortError')return}}
-  copy(isWeb?url:code,isWeb?'공유 링크를 복사했어요':'공유 코드를 복사했어요');
-  if(!isWeb)setTimeout(()=>toast('받는 사람은 ⋯ → 공유 코드로 가져오기'),1900);
+  const url=location.href.split('#')[0]+'#t='+code;
+  const text=`[${t.name}] 정산 내용이에요. 링크를 열면 내 정산과 합쳐져요.`;
+  if(isWeb&&navigator.share){try{await navigator.share({title:t.name+' 정산',text,url});return}catch(e){if(e.name==='AbortError')return}}
+  copy(isWeb?text+'\n'+url:code,isWeb?'링크를 복사했어요. 카톡에 붙여넣기 하세요':'공유 코드를 복사했어요');
 }
-async function importCode(raw){
+async function importCode(raw,fromLink,sure){
   raw=(raw||'').trim();const m=raw.match(/#t=([A-Za-z0-9_-]+)/);const code=m?m[1]:raw;
-  let t;try{t=await unpack(code)}catch(e){toast('공유 코드를 읽지 못했어요');return}
+  if(fromLink)clearHash();
+  let t;try{t=await unpack(code)}catch(e){toast('링크를 읽지 못했어요. 링크 전체가 복사됐는지 확인해 주세요');return}
   if(!t||!t.id||!Array.isArray(t.expenses)||!Array.isArray(t.contribs)){toast('올바른 정산 데이터가 아니에요');return}
+  ['sid','lastPayer','lastDate','mergedAt'].forEach(k=>delete t[k]);
   const ex=S.trips.find(x=>x.id===t.id);
-  const r=calc(t);
-  if(!confirm(`'${t.name}' 정산을 ${ex?'업데이트할까요?\n(이 휴대폰의 같은 여행 내용이 바뀌어요)':'가져올까요?'}\n지출 ${t.expenses.length}건 · 총 ${won(r.total)}`))return;
-  if(ex)Object.assign(ex,t);else S.trips.push(t);
-  save();closeSheet();view={page:'trip',tripId:t.id,tab:'settle'};history.replaceState(null,'',location.pathname+location.search);history.pushState({trip:t.id},'');render();toast('가져왔어요');
+  if(!ex){
+    if(fromLink){linkChoice(code,t);return}
+    const r=calc(t);
+    if(!sure&&!confirm(`'${t.name}' 정산을 가져올까요?\n${t.famA} · ${t.famB}\n지출 ${t.expenses.length}건 · 총 ${won(r.total)}\n\n이 여행에 각자 입력하고 서로 링크를 보내면 내용이 합쳐져요.`))return;
+    t.mergedAt=Date.now();S.trips.push(t);save();closeSheet();goTrip(t.id);toast('가져왔어요');return;
+  }
+  closeSheet();
+  const c=mergeTrip(JSON.parse(JSON.stringify(ex)),t);
+  const parts=[c.added&&`새 항목 ${c.added}건`,c.changed&&`바뀐 항목 ${c.changed}건`,c.removed&&`지운 항목 ${c.removed}건`,c.settings&&'여행 설정'].filter(Boolean).join(' · ');
+  if(!parts){ex.mergedAt=Date.now();save();goTrip(ex.id);toast('이미 같은 내용이에요 👍');return}
+  if(!confirm(`'${ex.name}'에 받은 내용을 합칠까요?\n${parts}\n\n내가 입력한 내용은 그대로 남아요.`))return;
+  mergeTrip(ex,t);ex.mergedAt=Date.now();save();goTrip(ex.id);toast('합쳤어요 · '+parts);
+}
+function clearHash(){if(location.hash)try{history.replaceState(history.state,'',location.pathname+location.search)}catch(e){}}
+// 링크를 열었는데 이 브라우저엔 그 여행이 없을 때: 평소 쓰는 앱(홈 화면 앱·다른 브라우저)이 따로 있을 수 있어서 물어본다
+let pendingCode='';
+const pendingUrl=()=>location.origin+location.pathname+'#t='+pendingCode;
+function linkChoice(code,t){
+  pendingCode=code;const kakao=/KAKAOTALK/i.test(navigator.userAgent);
+  openSheet(`<h3>'${esc(t.name)}' 정산 링크</h3>
+    <div class="hint" style="margin-top:0">이 브라우저에는 아직 이 여행이 없어요.</div>
+    <div class="steps">
+      <div><span class="n">1</span><span>처음 받은 거라면 <b>여기서 가져오기</b>로 시작하세요.</span></div>
+      <div><span class="n">2</span><span>정산 앱을 <b>홈 화면 앱</b>이나 다른 브라우저로 쓰고 있다면, 여기서 가져오면 따로 저장돼요. <b>링크 복사</b> 후 그 앱의 <b>🔗 받은 링크</b>에 붙여넣어 주세요.</span></div>
+    </div>
+    ${kakao?`<div class="btns"><button class="btn weak" onclick="location.href='kakaotalk://web/openExternal?url='+encodeURIComponent(pendingUrl())">기본 브라우저로 열기</button></div>`:''}
+    <div class="btns"${kakao?' style="margin-top:8px"':''}><button class="btn gray" onclick="copy(pendingUrl(),'링크를 복사했어요')">링크 복사</button><button class="btn" onclick="importCode(pendingCode,false,true)">여기서 가져오기</button></div>`);
+}
+
+/* ---------- 합치기: 링크를 주고받아 두 휴대폰 내용을 합친다 ----------
+   지출·회비는 id별로 합친다. 같은 항목은 더 나중에 고친 쪽(updated)이 이기고,
+   지운 항목은 gone(id→지운 시각)으로 기록해 상대 쪽에서도 지워지게 한다. 여행 설정은 setAt이 나중인 쪽을 따른다. */
+const TRIP_FIELDS=['name','date','endDate','famA','famB','treasurer','accA','accB'];
+const itemTs=x=>x.updated||x.created||0;
+function bury(t,id){(t.gone=t.gone||{})[id]=Date.now()}
+function mergeTrip(L,I){
+  const c={added:0,changed:0,removed:0,settings:false};
+  const gone={...(L.gone||{})};
+  for(const [k,v] of Object.entries(I.gone||{}))gone[k]=Math.max(gone[k]||0,v);
+  for(const kind of ['expenses','contribs']){
+    const before=new Map((L[kind]||[]).map(x=>[x.id,itemTs(x)]));
+    const map=new Map((L[kind]||[]).map(x=>[x.id,x]));
+    for(const x of I[kind]||[]){const m=map.get(x.id);if(!m||itemTs(x)>itemTs(m))map.set(x.id,x)}
+    for(const [id,x] of map)if(gone[id]!==undefined&&gone[id]>=itemTs(x))map.delete(id);
+    for(const [id,x] of map){if(!before.has(id))c.added++;else if(itemTs(x)>before.get(id))c.changed++}
+    for(const id of before.keys())if(!map.has(id))c.removed++;
+    L[kind]=[...map.values()].sort((a,b)=>a.created-b.created);
+  }
+  L.gone=gone;
+  const sa=x=>x.setAt||x.created||0;
+  if(sa(I)>sa(L)){TRIP_FIELDS.forEach(k=>{if(I[k]!==undefined)L[k]=I[k]});L.setAt=sa(I);c.settings=true}
+  return c;
+}
+function fmtWhen(ms){const d=new Date(ms),hm=`${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`;return d.toDateString()===new Date().toDateString()?`오늘 ${hm}`:`${d.getMonth()+1}월 ${d.getDate()}일 ${hm}`}
+function mergeBarHtml(t){
+  return `<button class="syncbar${t.mergedAt?'':' off'}" onclick="mergeSheet()">🔄 ${t.mergedAt?`${fmtWhen(t.mergedAt)} 합침 · 다시 주고받기`:'다른 가족과 입력 내용 합치기'}<span class="go">›</span></button>`;
+}
+function mergeSheet(){
+  const t=trip();if(!t)return;
+  const def=t.famA==='우리 가족'||t.famB==='친구 가족';
+  openSheet(`<h3>🔄 다른 가족과 합치기</h3>
+    <div class="hint" style="margin-top:0">서버 없이 카톡으로 링크를 주고받아요. 받은 링크를 넣으면 내 휴대폰 내용과 <b>합쳐져요</b>. 덮어쓰지 않아요.</div>
+    <div class="steps">
+      <div><span class="n">1</span><span>여행은 <b>한 가족만</b> 만들고 <b>내 입력 보내기</b>로 링크를 보내요. 받은 가족은 그 링크로 시작해야 같은 여행으로 합쳐져요.</span></div>
+      <div><span class="n">2</span><span>그다음엔 각자 자기 휴대폰에 입력해요.</span></div>
+      <div><span class="n">3</span><span>정산할 때 서로 <b>내 입력 보내기</b> → 받은 쪽은 링크를 열거나 <b>받은 링크 넣기</b>. 양쪽 모두 하면 내용이 똑같아져요.</span></div>
+    </div>
+    ${def?`<div class="hint" style="color:#c77700">💡 가족 이름이 '우리 가족'·'친구 가족'이면 상대방 휴대폰에서는 거꾸로 읽혀요. ⚙︎ 여행 설정에서 '○○네'처럼 바꿔 주세요.</div>`:''}
+    ${t.mergedAt?`<div class="hint">마지막으로 받은 내용을 합친 때: ${fmtWhen(t.mergedAt)}</div>`:''}
+    <div class="btns"><button class="btn gray" onclick="codeSheet()">받은 링크 넣기</button><button class="btn" onclick="shareLink()">내 입력 보내기</button></div>`);
 }
 function homeMenu(){
   openSheet(`<h3>메뉴</h3><div class="menu">
-    <button onclick="codeSheet()">🔗 공유 링크·코드로 가져오기</button>
+    <button onclick="codeSheet()">🔗 받은 링크 붙여넣기</button>
     <button onclick="exportBackup()">💾 전체 백업 파일 저장</button>
     <button onclick="$('#fileIn').click()">📂 백업 파일 불러오기</button>
     <button onclick="aiSheet()">🤖 영수증 AI 설정 <span class="faint" style="margin-left:auto;font-weight:500">${aiKey()?'켜짐':'꺼짐'}</span></button>
   </div><div class="hint">데이터는 이 휴대폰 브라우저에만 저장돼요. 브라우저 기록을 지우기 전이나 휴대폰을 바꿀 때 백업 파일을 저장해 두세요.</div>`);
 }
 function codeSheet(){
-  openSheet(`<h3>공유 링크·코드로 가져오기</h3><label>받은 링크나 코드를 붙여넣으세요</label><input id="f_code" placeholder="https://...#t=... 또는 z..."><div class="btns"><button class="btn" onclick="importCode($('#f_code').value)">가져오기</button></div>`);
-  setTimeout(()=>{const f=$('#f_code');if(f)f.focus()},300);
+  const clip=!!(navigator.clipboard&&navigator.clipboard.readText);
+  openSheet(`<h3>받은 링크 넣기</h3>
+    <div class="hint" style="margin-top:0">카톡에서 받은 링크를 길게 눌러 복사한 뒤 넣어 주세요. 같은 여행이면 내 내용과 합쳐지고, 처음 받는 여행이면 새로 추가돼요.</div>
+    ${clip?`<div class="btns" style="margin-top:14px"><button class="btn weak" onclick="pasteCode()">📋 복사한 링크 바로 넣기</button></div>`:''}
+    <label>${clip?'또는 직접 붙여넣기':'받은 링크'}</label><input id="f_code" placeholder="https://...#t=..." autocomplete="off">
+    <div class="btns"><button class="btn" onclick="importCode($('#f_code').value)">합치기</button></div>`);
+}
+async function pasteCode(){
+  let s;try{s=await navigator.clipboard.readText()}catch(e){toast('붙여넣기 권한이 없어요. 아래 칸에 직접 붙여넣어 주세요');return}
+  if(!s||!/#t=[A-Za-z0-9_-]{20,}|^[zj][A-Za-z0-9_-]{20,}$/.test(s.trim())){toast('복사한 내용에 정산 링크가 없어요');return}
+  importCode(s);
 }
 function exportBackup(){
   const blob=new Blob([JSON.stringify({app:'jungsan',v:2,at:new Date().toISOString(),trips:S.trips})],{type:'application/json'});
@@ -583,8 +672,9 @@ function importBackup(inp){
   const f=inp.files[0];inp.value='';if(!f)return;
   const rd=new FileReader();rd.onload=()=>{
     try{const d=JSON.parse(rd.result);if(!Array.isArray(d.trips))throw 0;
-      if(!confirm(`백업에서 여행 ${d.trips.length}개를 불러올까요?\n같은 여행은 백업 내용으로 바뀌고, 나머지는 그대로 남아요.`))return;
-      d.trips.forEach(t=>{const i=S.trips.findIndex(x=>x.id===t.id);if(i>=0)S.trips[i]=t;else S.trips.push(t)});      save();closeSheet();render();toast('불러왔어요');
+      if(!confirm(`백업에서 여행 ${d.trips.length}개를 불러올까요?\n같은 여행은 내용이 합쳐지고, 나머지는 그대로 남아요.`))return;
+      d.trips.forEach(t=>{const ex=S.trips.find(x=>x.id===t.id);if(ex)mergeTrip(ex,t);else S.trips.push(t)});
+      save();closeSheet();render();toast('불러왔어요');
     }catch(e){toast('백업 파일을 읽지 못했어요')}
   };rd.readAsText(f);
 }
@@ -592,8 +682,9 @@ function importBackup(inp){
 /* ---------- 시작 ---------- */
 history.replaceState(null,'');
 render();
-if(location.hash.startsWith('#t='))importCode(location.hash);
-window.addEventListener('hashchange',()=>{if(location.hash.startsWith('#t='))importCode(location.hash)});
+function onHash(){if(location.hash.startsWith('#t='))importCode(location.hash,true)}
+onHash();
+window.addEventListener('hashchange',onHash);
 </script>
 </body>
 </html>
