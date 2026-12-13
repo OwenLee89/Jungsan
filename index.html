@@ -105,9 +105,17 @@ input{font:inherit;color:inherit}
 #scanMsg.ok{background:#e6f7ee;color:var(--green)}
 #scanMsg.warn{background:#fff0f1;color:var(--red)}
 .spin{width:16px;height:16px;border:2px solid #c9cfd6;border-top-color:var(--blue);border-radius:50%;animation:rot .8s linear infinite;flex:none}
-.items{background:var(--gray);border-radius:12px;padding:8px 14px;font-size:14px;max-height:180px;overflow-y:auto}
-.items div{display:flex;justify-content:space-between;gap:12px;padding:4px 0}
-.items div span:first-child{color:#4e5968}
+.split-btn{display:flex;flex-direction:column;align-items:center;gap:2px;width:100%;margin-top:12px;padding:11px;border-radius:12px;background:var(--gray);font-size:15px;font-weight:600;color:#4e5968}
+.split-btn span{font-size:12.5px;font-weight:500;color:var(--faint)}
+.items-edit{margin-top:14px;background:var(--gray);border-radius:14px;padding:10px 10px 4px}
+.ihead{display:flex;justify-content:space-between;font-size:13px;font-weight:600;color:var(--sub);padding:2px 4px 8px}
+.irow{display:flex;gap:6px;margin-bottom:6px;align-items:center}
+.sheet .irow input{height:44px;background:#fff;border-radius:10px;padding:0 10px;font-size:15px}
+.sheet .irow .iname{flex:1;min-width:0;width:auto}
+.sheet .irow .iamt{width:108px;flex:none;text-align:right;font-weight:600}
+.idel{width:32px;height:44px;flex:none;color:var(--faint);font-size:22px}
+.iadd{width:100%;padding:10px;color:var(--blue);font-weight:700;font-size:15px}
+.sheet .amt-row input.money[readonly]{color:var(--text)}
 #scanMsg .link{margin-left:auto;white-space:nowrap;font-weight:700;text-decoration:underline;color:inherit;font-size:14px}
 @keyframes rot{to{transform:rotate(360deg)}}
 @keyframes up{from{transform:translateY(100%)}to{transform:none}}
@@ -370,17 +378,17 @@ let draft={};
 function expSheet(id,pickPhoto){
   const t=trip();
   const e=id?t.expenses.find(x=>x.id===id):{amount:0,title:'',cat:'food',payer:t.lastPayer||'A',split:'H',date:t.lastDate||t.date||today()};
-  draft={items:(e.items||[]).slice(),busy:false};
+  draft={items:normalizeItems(e.items||[],id?e.amount:0),busy:false};
   openSheet(`<h3>${id?'지출 수정':'지출 추가'}</h3>
     ${id?'':`<button class="attach" onclick="pickReceipt()">📷 영수증 사진으로 자동 입력<span>${aiKey()?'AI가 금액·가게·날짜·품목을 채워 줘요 · 사진은 저장되지 않아요':'AI 설정이 필요해요 · 홈 ⋯ 메뉴 → 영수증 AI 설정'}</span></button>`}
     <div id="scanMsg"></div>
     ${amtInput(e.amount)}
+    <div id="itemsBox"></div>
     <label>내용</label><input id="f_title" placeholder="예: 저녁 흑돼지" value="${esc(e.title)}">
     <label>분류</label><div class="seg chips" data-name="cat">${CATS.map(c=>`<button data-v="${c[0]}" class="${e.cat===c[0]?'on':''}" onclick="seg(this)">${c[1]} ${c[2]}</button>`).join('')}</div>
     <label>누가 냈나요?</label><div class="seg" data-name="payer">${segBtn('A',t.famA,e.payer)}${segBtn('B',t.famB,e.payer)}${segBtn('P','💰 회비',e.payer)}</div>
     <label>누가 부담하나요?</label><div class="seg" data-name="split">${segBtn('H','반반',e.split)}${segBtn('A',t.famA+'만',e.split)}${segBtn('B',t.famB+'만',e.split)}</div>
     <label>날짜</label><input type="date" id="f_date" value="${esc(e.date)}">
-    <div id="itemsBox"></div>
     <div class="btns">${id?`<button class="btn gray" onclick="delExp('${id}')">삭제</button>`:''}<button class="btn" onclick="saveExp('${id||''}')">${id?'저장':'추가'}</button></div>`);
   renderItems();
   if(pickPhoto)$('#photoIn').click();
@@ -392,10 +400,39 @@ function pickReceipt(){
   if(draft.busy)return;
   $('#photoIn').click();
 }
-function renderItems(){
-  const el=$('#itemsBox');if(!el)return;const it=draft.items||[];
-  el.innerHTML=it.length?`<label>품목 ${it.length}개 <span style="font-weight:500">· 합계 ${won(it.reduce((s,i)=>s+(+i.amount||0),0))}</span></label><div class="items">${it.map(i=>`<div><span>${esc(i.name)}</span><span>${num(+i.amount||0)}</span></div>`).join('')}</div>`:'';
+/* ---------- 품목별 입력: 품목이 있으면 금액 = 품목 합계 ---------- */
+const itemSum=()=>draft.items.reduce((s,i)=>s+(+i.amount||0),0);
+const fmtSigned=n=>(n<0?'-':'')+num(Math.abs(n));
+// 품목 합계가 결제 금액과 다르면(할인·봉사료 등) 차액을 한 줄로 넣어 합계를 맞춘다
+function normalizeItems(items,total){
+  items=items.map(i=>({name:String(i.name||''),amount:Math.round(+i.amount||0)}));
+  const s=items.reduce((a,i)=>a+i.amount,0);
+  if(items.length&&total>0&&s!==total)items.push({name:'할인·기타 조정',amount:total-s});
+  return items;
 }
+function renderItems(focusIdx){
+  const el=$('#itemsBox');if(!el)return;const it=draft.items;
+  if(!it.length){el.innerHTML=`<button class="split-btn" onclick="startItems()">🧾 여러 개 나눠서 입력<span>음료수, 간식처럼 하나씩 적으면 알아서 더해 줘요</span></button>`;syncAmt();return}
+  el.innerHTML=`<div class="items-edit"><div class="ihead"><span>품목 ${it.length}개</span><span>합계가 금액이 돼요</span></div>
+    ${it.map((x,i)=>`<div class="irow"><input class="iname" data-i="${i}" value="${esc(x.name)}" placeholder="품목 (예: 음료수)" enterkeyhint="next" autocomplete="off" oninput="draft.items[${i}].name=this.value" onkeydown="if(event.key==='Enter'){event.preventDefault();this.nextElementSibling.focus()}"><input class="iamt" inputmode="numeric" autocomplete="off" placeholder="0" value="${x.amount?fmtSigned(x.amount):''}" oninput="itemAmt(${i},this)" onkeydown="if(event.key==='Enter'){event.preventDefault();nextItem(${i})}"><button class="idel" onclick="delItem(${i})" aria-label="품목 삭제">×</button></div>`).join('')}
+    <button class="iadd" onclick="addItem()">＋ 품목 추가</button></div>`;
+  syncAmt();
+  if(focusIdx!=null){const f=el.querySelector(`.iname[data-i="${focusIdx}"]`);if(f)f.focus()}
+}
+function itemAmt(i,el){
+  const neg=/^\s*-/.test(el.value),d=el.value.replace(/\D/g,'').replace(/^0+/,'').slice(0,12);
+  el.value=d?(neg?'-':'')+(+d).toLocaleString('ko-KR'):(neg?'-':'');
+  draft.items[i].amount=d?(neg?-d:+d):0;syncAmt();
+}
+function syncAmt(){
+  const a=$('#f_amt');if(!a)return;const on=draft.items.length>0;
+  a.readOnly=on;if(on){const s=itemSum();a.value=s?fmtSigned(s):''}
+  const q=document.querySelector('.sheet .quick');if(q)q.style.display=on?'none':'';
+}
+function startItems(){const cur=money('#f_amt');draft.items=cur?[{name:'',amount:cur},{name:'',amount:0}]:[{name:'',amount:0}];renderItems(0)}
+function addItem(){draft.items.push({name:'',amount:0});renderItems(draft.items.length-1)}
+function nextItem(i){if(i===draft.items.length-1)addItem();else{const f=document.querySelector(`.iname[data-i="${i+1}"]`);if(f)f.focus()}}
+function delItem(i){draft.items.splice(i,1);if(!draft.items.length)$('#f_amt').value='';renderItems()}
 function setScan(html,cls){const el=$('#scanMsg');if(!el)return;el.className=cls||'';el.innerHTML=html}
 async function onPhoto(inp){
   const f=inp.files[0];inp.value='';if(!f||!$('#f_amt'))return;
@@ -414,17 +451,21 @@ async function runScan(src){
     if(r.store)$('#f_title').value=r.store;
     const cb=document.querySelector(`.seg[data-name="cat"] [data-v="${r.category}"]`);if(cb)seg(cb);
     if(/^\d{4}-\d{2}-\d{2}$/.test(r.date||''))$('#f_date').value=r.date;
-    d.items=(r.items||[]).filter(i=>i&&i.name);renderItems();
+    d.items=normalizeItems((r.items||[]).filter(i=>i&&i.name),r.total);renderItems();
     setScan('✓ AI가 채웠어요. 금액이 맞는지 확인하고 누가 냈는지 골라 주세요.','ok');
   }catch(e){console.error(e);if(d===draft)setScan(esc(scanErr(e)),'warn')}
   finally{d.busy=false}
 }
 function saveExp(id){
-  const t=trip(),amount=money('#f_amt');
-  if(!amount){toast('금액을 입력해 주세요');$('#f_amt').focus();return}
-  const cat=segVal('cat')||'etc',d=draft;
+  const t=trip(),d=draft;
+  const items=d.items.filter(i=>i.amount).map(i=>({name:i.name.trim()||'기타',amount:i.amount}));
+  const amount=d.items.length?itemSum():money('#f_amt');
+  if(amount<=0){toast(d.items.length?'품목 금액을 입력해 주세요':'금액을 입력해 주세요');if(!d.items.length)$('#f_amt').focus();return}
+  const cat=segVal('cat')||'etc';
   const old=id?t.expenses.find(x=>x.id===id):null;
-  const v={amount,cat,title:$('#f_title').value.trim()||CAT[cat][2],payer:segVal('payer')||'A',split:segVal('split')||'H',date:$('#f_date').value,items:d.items||[]};
+  const named=items.filter(i=>i.name!=='할인·기타 조정');
+  const autoTitle=named.length?named[0].name+(named.length>1?` 외 ${named.length-1}개`:''):CAT[cat][2];
+  const v={amount,cat,title:$('#f_title').value.trim()||autoTitle,payer:segVal('payer')||'A',split:segVal('split')||'H',date:$('#f_date').value,items};
   if(old){Object.assign(old,v);delete old.photo}else t.expenses.push({id:uid(),created:Date.now(),...v});
   t.lastPayer=v.payer;t.lastDate=v.date;
   save();closeSheet();render();toast(id?'수정했어요':`${won(amount)} 추가했어요`);
